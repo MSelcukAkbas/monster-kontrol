@@ -66,7 +66,9 @@
                         <Rectangle Width="14" Height="3" Fill="{x:Static s:Grafik.GpuRengi}" Margin="0,0,6,0" />
                         <TextBlock Text="GPU °C" Style="{StaticResource Ayrinti}" Margin="0,0,16,0" />
                         <Rectangle Width="14" Height="2" Fill="{x:Static s:Grafik.FanRengi}" Margin="0,0,6,0" />
-                        <TextBlock Text="CPU fanı %" Style="{StaticResource Ayrinti}" />
+                        <TextBlock Text="CPU fanı %" Style="{StaticResource Ayrinti}" Margin="0,0,16,0" />
+                        <Rectangle Width="14" Height="2" Fill="{x:Static s:Grafik.GpuFanRengi}" Margin="0,0,6,0" />
+                        <TextBlock Text="GPU fanı %" Style="{StaticResource Ayrinti}" />
                     </StackPanel>
                 </DockPanel>
                 <s:Grafik x:Name="Cizim" Grid.Row="1" AutomationProperties.Name="Sıcaklık ve fan grafiği" />
