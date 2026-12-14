@@ -4,39 +4,46 @@ using MonsterPerformans.Cekirdek.Fan;
 
 namespace MonsterPerformans.Cekirdek.Guc;
 
-/// <summary>Kilitli 3 profil. Kodda durur, JSON'a yazılmaz: dosya elle bozulsa da değişmezler.</summary>
+/// <summary>Kilitli 4 profil. Kodda durur, JSON'a yazılmaz: dosya elle bozulsa da değişmezler.</summary>
 public static class HazirProfiller
 {
     // Frekans % × 4,1 GHz: Sessiz 59 ≈ 2,4 GHz (taban), Dengeli 78 ≈ 3,2 GHz (tam yükte 90°C sınırının altında kalsın), Performans sınırsız.
     // Eğriler yatık (az fark = az fan değişimi); GPU fanı daha sessiz olduğu için CPU'nunkinden önde.
+    /// <summary>Fanı <see cref="KademeTablosu.Sessiz"/> ile döner.</summary>
     public static readonly Profil Sessiz = new("Sessiz", GucSeviyesi.Sessiz, WindowsGucPlani.Dengeli, 59, false,
         FanModu.Ozel, HazirEgriler.Sessiz, HazirEgriler.SessizGpu);
+    /// <summary>Fanı eğriyle değil <see cref="KademeTablosu.Dengeli"/> ile döner (eğriler EC'ye yine yazılır: uygulama kapanınca o kalır).</summary>
     public static readonly Profil Dengeli = new("Dengeli", GucSeviyesi.Eglence, WindowsGucPlani.Dengeli, 78, true,
         FanModu.Ozel, HazirEgriler.Dengeli, HazirEgriler.DengeliGpu);
     public static readonly Profil Performans = new("Performans", GucSeviyesi.Performans, WindowsGucPlani.Dengeli, 100, true,
         FanModu.Ozel, HazirEgriler.Performans, HazirEgriler.PerformansGpu);
+    /// <summary>Frekans %90, fanlar sürekli tam (eğriler yalnız kopyalanırsa kullanılır).</summary>
+    public static readonly Profil Oyun = new("Oyun Modu", GucSeviyesi.Performans, WindowsGucPlani.Dengeli, 90, true,
+        FanModu.Maksimum, HazirEgriler.Performans, HazirEgriler.PerformansGpu);
 
-    public static IReadOnlyList<Profil> Hepsi { get; } = [Sessiz, Dengeli, Performans];
+    public static IReadOnlyList<Profil> Hepsi { get; } = [Sessiz, Dengeli, Performans, Oyun];
 
     public static bool Kilitli(Profil p) => Hepsi.Any(h => ReferenceEquals(h, p));
 }
 
 /// <summary>
-/// Hazır eğriler (2. ve 3. nokta). Dalgalanmayı azaltmak için t2–t3 arası yatık; t3'ten sonra EC 100°C/%100'e diker.
+/// Hazır eğriler (2. ve 3. nokta). Dalgalanmayı azaltmak için t2–t3 arası yatık; t3 kısılma noktasından 5°C önce
+/// (CPU 85, GPU 80), oradan kısılma noktasında %100'e diker. t3'e kadar 15.11 öncesi eğrilerle aynı (±1 puan).
 /// </summary>
 public static class HazirEgriler
 {
     public static readonly FanEgrisi
-        Sessiz = new(50, 20, 85, 45), SessizGpu = new(50, 25, 85, 55),
-        Dengeli = new(50, 25, 88, 48), DengeliGpu = new(50, 50, 85, 80),
-        Performans = new(50, 40, 88, 75), PerformansGpu = new(50, 50, 85, 90);
+        Sessiz = new(50, 20, 85, 45), SessizGpu = new(50, 25, 80, 51),
+        Dengeli = new(50, 25, 85, 46), DengeliGpu = new(50, 50, 80, 76),
+        Performans = new(50, 40, 85, 72), PerformansGpu = new(50, 50, 80, 84);
 
-    public static IReadOnlyList<(string Ad, FanEgrisi Egri)> Hepsi { get; } =
+    /// <summary>Fan sayfasının hazır düğmeleri: kısılma noktaları farklı olduğu için CPU ve GPU eğrisi ayrı.</summary>
+    public static IReadOnlyList<(string Ad, FanEgrisi Cpu, FanEgrisi Gpu)> Hepsi { get; } =
     [
-        ("Sessiz", Sessiz),
-        ("Dengeli", Dengeli),
-        ("Performans", Performans),
-        ("Serin", new(50, 55, 70, 90)),
+        ("Sessiz", Sessiz, SessizGpu),
+        ("Dengeli", Dengeli, DengeliGpu),
+        ("Performans", Performans, PerformansGpu),
+        ("Serin", new(50, 55, 70, 90), new(50, 55, 70, 90)),
     ];
 }
 
@@ -59,20 +66,9 @@ public sealed class PerformansAyarlari
 
     public DogrulamaPolitikasi DogrulamaHatasi { get; set; }
 
-    public bool KayitTut { get; set; } = true;
-
     /// <summary>İşlemcinin en yüksek turbo frekansı (MHz); profillerdeki frekans yüzdesi buna göre hesaplanır.</summary>
     public int EnYuksekMhz { get; set; } = VarsayilanEnYuksekMhz;
     public const int VarsayilanEnYuksekMhz = 4100, EnAzMhz = 1000, EnCokMhz = 6500;
-
-    /// <summary>Boşsa <see cref="VarsayilanKayitKlasoru"/>.</summary>
-    public string? KayitKlasoru { get; set; }
-
-    [JsonIgnore]
-    public string Kayit => string.IsNullOrWhiteSpace(KayitKlasoru) ? VarsayilanKayitKlasoru : KayitKlasoru;
-
-    public static string VarsayilanKayitKlasoru { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonsterPerformans", "Gunluk"); // gölge kaydedicinin "kayit" klasörü değil: temizlik ham veriyi silmesin
 
     public static string VarsayilanYol { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonsterPerformans", "ayarlar.json");
@@ -89,12 +85,17 @@ public sealed class PerformansAyarlari
         a.Profiller = (a.Profiller ?? [])
             .Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Ad) && !AdAyrilmis(p.Ad))
             .DistinctBy(p => p.Ad)
-            .Select(p => p with { FrekansYuzde = Math.Clamp(p.FrekansYuzde, 1, 100), CpuEgrisi = EnAz(p.CpuEgrisi), GpuEgrisi = EnAz(p.GpuEgrisi) })
+            .Select(p => p with
+            {
+                FrekansYuzde = Math.Clamp(p.FrekansYuzde, 1, 100),
+                CpuEgrisi = Kisilmaya(EnAz(p.CpuEgrisi), FanEgrisi.CpuKisilma),
+                GpuEgrisi = Kisilmaya(EnAz(p.GpuEgrisi), FanEgrisi.GpuKisilma),
+            })
             .ToList();
         if (a.Profiller.All(p => p.Ad != a.TepsiProfili)) a.TepsiProfili = null;
         if (a.Bul(a.SonProfil) is null) a.SonProfil = null;
         a.EnYuksekMhz = Math.Clamp(a.EnYuksekMhz, EnAzMhz, EnCokMhz);
-        a.AcilEsik = Math.Clamp(a.AcilEsik, AcilDurum.VarsayilanEsik, AcilDurum.EnYuksekEsik);
+        a.AcilEsik = Math.Clamp(a.AcilEsik, AcilDurum.EnDusukEsik, AcilDurum.EnYuksekEsik);
         if (!Enum.IsDefined(a.DogrulamaHatasi)) a.DogrulamaHatasi = default;
         return a;
     }
@@ -102,6 +103,15 @@ public sealed class PerformansAyarlari
     // Eski profillerde %15 altı fan kalmış olabilir (sınır sonradan yükseldi); boş eğri (Otomatik fan) dokunulmaz
     static FanEgrisi EnAz(FanEgrisi e) => e == default ? e
         : e with { D2 = Math.Max(e.D2, FanEgrisi.EnAz), D3 = Math.Max(e.D3, FanEgrisi.EnAz) };
+
+    // Eski eğrilerde t3 kısılma noktasına çok yakın ya da üstünde olabilir (GPU'da hep 85, CPU'da 88): hazır eğriler gibi
+    // rampa kısılmadan RampaC önce başlar, altı aynı kalır
+    static FanEgrisi Kisilmaya(FanEgrisi e, int kisilma)
+    {
+        var t3 = kisilma - FanEgrisi.RampaC;
+        if (e == default || e.T3 <= t3) return e;
+        return new(Math.Min(e.T2, t3 - 1), e.D2, t3, Math.Max(e.D2, e.Deger(t3, kisilma)));
+    }
 
     /// <summary>Önce geçici dosyaya, sonra yerine taşır: yazarken kapanırsa eski dosya bozulmaz.</summary>
     public void Yaz(string yol)

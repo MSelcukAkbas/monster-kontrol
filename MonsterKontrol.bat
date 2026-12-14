@@ -21,7 +21,5 @@ dotnet build kontrol\MonsterKontrol\MonsterKontrol.csproj -p:Platform=x64 -v q -
     pause
     exit /b 1
 )
-dotnet build klavye\MonsterKlavye.Mcp\MonsterKlavye.Mcp.csproj -v q -nologo >nul
-dotnet build performans\MonsterPerformans.Mcp\MonsterPerformans.Mcp.csproj -v q -nologo >nul
 
 start "" "kontrol\MonsterKontrol\bin\x64\Debug\net10.0-windows\MonsterKontrol.exe"

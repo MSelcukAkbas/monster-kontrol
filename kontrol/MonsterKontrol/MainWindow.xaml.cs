@@ -18,7 +18,6 @@ public partial class MainWindow : FluentWindow, MonsterPerformans.IGezgin
         _sayfalar["efektler"] = new K.EfektlerSayfasi();
         _sayfalar["klavye-ayar"] = new K.AyarlarSayfasi();
         _sayfalar["pano"] = new P.PanoSayfasi();
-        _sayfalar["uygulamalar"] = new P.UygulamalarSayfasi();
         _sayfalar["fan"] = new P.FanSayfasi();
         _sayfalar["profiller"] = new P.ProfillerSayfasi();
         _sayfalar["ayarlar"] = new P.AyarlarSayfasi();
@@ -32,6 +31,11 @@ public partial class MainWindow : FluentWindow, MonsterPerformans.IGezgin
             HataCubugu.Message = string.Join(Environment.NewLine, uyarilar);
             HataCubugu.IsOpen = true;
         }
+
+        // Simge durumu da kapalı sayılır: o zaman yalnız sıcaklık ve fan okunur
+        void Yansit() => MonsterPerformans.App.PencereAcik = IsVisible && WindowState != WindowState.Minimized;
+        IsVisibleChanged += (_, _) => Yansit();
+        StateChanged += (_, _) => Yansit();
 
         Git("isik");
     }

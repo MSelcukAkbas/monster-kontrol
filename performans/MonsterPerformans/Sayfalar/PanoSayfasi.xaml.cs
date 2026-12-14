@@ -32,6 +32,8 @@ public partial class PanoSayfasi : UserControl
             App.YeniOlcum -= Guncelle;
             App.DurumDegisti -= Profiller;
         };
+        // Pencere gizlenince Unloaded gelmez: görünmezken çizilmez, açılınca son örnekle tazelenir
+        IsVisibleChanged += (_, _) => { if (IsVisible && App.Gecmis.Son(1) is [var son]) Guncelle(son); };
     }
 
     void Profiller()
@@ -57,6 +59,7 @@ public partial class PanoSayfasi : UserControl
 
     void Guncelle(Olcum o)
     {
+        if (!IsVisible) return;
         var d = o.Dchu;
         if (d.Gecerli) Sicaklik(CpuC, d.CpuC);
         else { CpuC.Text = "–"; CpuC.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush"); }
@@ -101,7 +104,7 @@ public partial class PanoSayfasi : UserControl
     {
         var secili = (Wpf.Ui.Controls.Button)sender;
         _pencere = int.Parse((string)secili.Tag, CultureInfo.InvariantCulture);
-        foreach (var b in new[] { Dk1, Dk5, Dk30 })
+        foreach (var b in new[] { Dk1, Dk5 })
             b.Appearance = ReferenceEquals(b, secili) ? ControlAppearance.Primary : ControlAppearance.Secondary;
         Cizim.Ayarla(App.Gecmis.Son(_pencere), _pencere);
     }

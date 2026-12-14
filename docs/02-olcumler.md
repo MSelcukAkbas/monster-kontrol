@@ -140,3 +140,26 @@ Dersler:
 | ❄️ Serin (video) | Sessiz | Serin planı | %50 + yarım çekirdek | taban | ~52°C |
 
 Bu sayılar 35–40 sn'lik adımlara dayanıyor; saatlerce süren yükte 1–3°C daha yüksek olabilir → koruma her zaman açık.
+
+## ⭐ 15.11 CS2: kısılma noktaları ve fan payı
+
+Kaynak: Monster Performans günlüğü (`%LocalAppData%\MonsterPerformans\Gunluk`), 14.11 23:44 – 15.11 03:13, ön plan `cs2`, 12 240 sn, Dengeli (3,2 GHz sınırı, eğri CPU 88/%48, GPU 85/%80, 4. nokta 100°C). CS2 8 iş parçacığının hepsini kullandı (çekirdek başına ort. %40–71).
+
+| CPU °C | Ort. MHz | 3150 altı | CPU fanı |
+|---|---|---|---|
+| 85–89 | 3180–3193 | %4–10 | %46–52 |
+| 90 | 3119 | %49 | %55 |
+| 91 | 3054 | %80 | %58 |
+
+| GPU °C | GPU MHz | NVML 0x20 (ısı yavaşlatması) | GPU fanı |
+|---|---|---|---|
+| ≤ 83 | ~1830 | %0–5 | %76–78 |
+| 84 | 1808 | %30 | %79 |
+| 85 | 1721 | %80 | %81 |
+| 86 | 1652 | %95 | %81 |
+
+- **Kısılma noktaları:** CPU 90°C (TCC; 89'a kadar frekans tam), GPU 85°C (yavaşlatma kalıcı; nvidia-smi "GPU Max Operating Temp" 87°C, sürücü 457.20). CPU sürenin %36'sını 90–91°C'de, GPU %92'sini 85–87°C'de geçirdi.
+- **Eğri hatası:** dik kısım (88→100°C, 85→99°C) kısılma noktasının üstünde kaldı; sıcaklık oraya hiç çıkmadığı için fanlar %55–58 / %81'de takıldı, ısıyı fan değil frekans düşüşü yönetti → kısılma kuralı ([04](04-arayuz.md) §2).
+- **Fan payı (13.11 CS2, fanlar %100, benzer ısı yükü CPU ~24 W + GPU ~44 W):** CPU 80–82°C'de 3,49 GHz (kısılma yok); GPU kullanım ~%50'de 80–83°C, ~1855 MHz, 0x20 %0. Ama GPU %82–87 kullanımda %100 fanla da 0x20 %40–77 sürdü → fan CPU'yu tam, GPU'yu kısmen kurtarır.
+- **Fan duty → RPM:** CPU %50 ≈ 3700, %80 ≈ 5100, %100 ≈ 5700; GPU %80 ≈ 4000, %100 ≈ 4570 (GPU fanında pay az).
+- **PDH sınır sayaçları** platoda da 0 / 100 kaldı (test 23 cevabı, [12](12-performans-arka-plan.md)).

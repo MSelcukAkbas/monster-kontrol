@@ -70,7 +70,7 @@
                     <StackPanel>
                         <TextBlock Text="Acil durum eşiği" FontSize="14" />
                         <TextBlock Style="{StaticResource Aciklama}"
-                                   Text="CPU bu sıcaklıkta 3 sn kalırsa (ya da GPU 87°C'yi bulursa) önce frekans kısılır, 30 sn sonra hâlâ sıcaksa fanlar en yükseğe, sonra güç Sessiz'e iner. 85°C altında 60 sn kalınca profil geri gelir. Normal yükte CPU 90–91°C'de dengelenir; bu yüzden 92'nin altı seçilemez." />
+                                   Text="CPU bu sıcaklıkta 3 sn kalırsa (ya da GPU 90°C'yi bulursa) önce fanlar en yükseğe çıkar, 30 sn sonra hâlâ sıcaksa frekans %80'e, sonra güç Sessiz'e (frekans %60) iner. 85°C altında 60 sn kalınca profil geri gelir. Normal yükte CPU 90–91°C'de dengelenir; bu yüzden 92'nin altı seçilemez." />
                         <TextBlock x:Name="AcilYazisi" Style="{StaticResource Aciklama}" />
                     </StackPanel>
                 </DockPanel>
@@ -109,28 +109,6 @@
                                    Text="İşlemcinizin en yüksek turbo frekansı. Profillerdeki frekans yüzdesi bu değere göre MHz'e çevrilir (ör. %80 × 4100 = 3280 MHz). Varsayılan 4100: i5-10200H. Değişiklik profil bir sonraki uygulanışında geçerli olur." />
                     </StackPanel>
                 </DockPanel>
-            </Border>
-
-            <TextBlock Text="Kayıt" Style="{StaticResource Bolum}" />
-            <Border Style="{StaticResource Satir}">
-                <StackPanel>
-                    <DockPanel>
-                        <ui:ToggleSwitch x:Name="Kayit" DockPanel.Dock="Right" Checked="Ayar_Degisti" Unchecked="Ayar_Degisti"
-                                         AutomationProperties.Name="Ölçüm kaydı tut" />
-                        <StackPanel>
-                            <TextBlock Text="Ölçüm kaydı tut" FontSize="14" />
-                            <TextBlock Style="{StaticResource Aciklama}"
-                                       Text="Saniyede bir satır, günde bir CSV (yaklaşık 40 MB): sensörler, Windows güç ayarları ve ön plandaki programın adı (pencere başlığı tutulmaz). 30 günden eskiler ozet klasörüne dakikalık özet olarak iner; özetler silinmez. Profil, acil durum ve doğrulama olayları olaylar.log'a yazılır." />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,10,0,0">
-                        <ui:Button DockPanel.Dock="Right" Content="Değiştir" Margin="8,0,0,0" Click="KlasorDegistir_Click" />
-                        <ui:Button DockPanel.Dock="Right" Content="Klasörü aç" Margin="8,0,0,0" Icon="{ui:SymbolIcon FolderOpen24}"
-                                   Click="KlasorAc_Click" />
-                        <TextBlock x:Name="KlasorYazisi" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
-                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </DockPanel>
-                </StackPanel>
             </Border>
 
             <TextBlock Text="Donanım" Style="{StaticResource Bolum}" />

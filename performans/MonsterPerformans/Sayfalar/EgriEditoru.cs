@@ -7,7 +7,7 @@ using MonsterPerformans.Cekirdek.Fan;
 namespace MonsterPerformans.Sayfalar;
 
 /// <summary>
-/// 4 noktalı EC eğrisi. 1. (40°C %35) ve 4. nokta (T4, %100) sabit; yalnız 2. ve 3. nokta fareyle sürüklenir
+/// 4 noktalı eğri. 1. (40°C %35) ve 4. nokta (kısılma noktası, %100) sabit; yalnız 2. ve 3. nokta fareyle sürüklenir
 /// ya da klavyeyle taşınır (2/3 ya da Boşluk: nokta seç, oklar: 1°C / %1). ≥ 92°C koruma bandına nokta konmaz.
 /// </summary>
 public sealed class EgriEditoru : FrameworkElement
@@ -24,7 +24,7 @@ public sealed class EgriEditoru : FrameworkElement
     static readonly Pen UcKalem = Dondur(new Pen(new SolidColorBrush(Color.FromArgb(0x80, 0x9E, 0x9E, 0x9E)), 1.5) { DashStyle = DashStyles.Dash });
 
     FanEgrisi _egri = HazirEgrilerDengeli;
-    int _t4 = 100;
+    int _t4 = FanEgrisi.CpuKisilma;
     int _secili = 2; // klavyeyle taşınan nokta
     int _surukle;    // 0 = sürüklenmiyor
 
@@ -112,11 +112,11 @@ public sealed class EgriEditoru : FrameworkElement
         return f;
     }
 
-    /// <summary>Noktayı kurallar içinde taşır: 40 &lt; t2 &lt; t3 &lt; 92, 35 ≤ d2 ≤ d3 ≤ 100.</summary>
+    /// <summary>Noktayı kurallar içinde taşır: 40 &lt; t2 &lt; t3 ≤ kısılma noktası − 5, 15 ≤ d2 ≤ d3 ≤ 100.</summary>
     void Tasi(int nokta, int t, int d)
     {
         var e = _egri;
-        var tMax = Math.Max(e.T2 + 1, Math.Min(_t4, KorumaBandi) - 1); // elle düzenlenmiş eğri bandın içindeyse Clamp patlamasın
+        var tMax = Math.Max(e.T2 + 1, Math.Min(_t4 - FanEgrisi.RampaC, KorumaBandi - 1)); // elle düzenlenmiş eğri bandın içindeyse Clamp patlamasın
         e = nokta == 2
             ? e with { T2 = Math.Clamp(t, FanEgrisi.T1 + 1, e.T3 - 1), D2 = Math.Clamp(d, FanEgrisi.EnAz, e.D3) }
             : e with { T3 = Math.Clamp(t, e.T2 + 1, tMax), D3 = Math.Clamp(d, e.D2, FanEgrisi.D4) };

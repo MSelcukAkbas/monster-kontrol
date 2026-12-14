@@ -11,8 +11,6 @@ namespace MonsterPerformans.Sayfalar;
 /// <summary>Kullanıcı profilinin CPU ve GPU eğrisi. Hazır profillerin eğrisi yok (fanları Otomatik/Maksimum).</summary>
 public partial class FanSayfasi : UserControl
 {
-    const int CpuT4 = 100, GpuT4 = 99; // EC'deki 4. nokta (docs/04)
-
     FanEgrisi _cpu, _gpu;
     bool _gpuSecili, _yukleniyor;
     string? _profilAd, _sonMesaj;
@@ -63,19 +61,19 @@ public partial class FanSayfasi : UserControl
     void Yukle()
     {
         if (Profil is not { } p) return;
-        _cpu = Gecerli(p.CpuEgrisi, CpuT4);
-        _gpu = Gecerli(p.GpuEgrisi, GpuT4);
+        _cpu = Gecerli(p.CpuEgrisi, FanEgrisi.CpuKisilma, HazirEgriler.Dengeli);
+        _gpu = Gecerli(p.GpuEgrisi, FanEgrisi.GpuKisilma, HazirEgriler.DengeliGpu);
         _sonMesaj = null;
         Goster();
     }
 
-    // Boş ya da elle bozulmuş eğri Dengeli ile başlar
-    static FanEgrisi Gecerli(FanEgrisi e, int t4) =>
-        e.Hata(t4) is null && e.T3 < EgriEditoru.KorumaBandi ? e : HazirEgriler.Dengeli;
+    // Boş ya da elle bozulmuş eğri Dengeli ile başlar; 4. nokta kısılma noktası (yazılım eğrisi orada %100)
+    static FanEgrisi Gecerli(FanEgrisi e, int kisilma, FanEgrisi yedek) =>
+        e.Hata(kisilma) is null && e.T3 < EgriEditoru.KorumaBandi ? e : yedek;
 
     void Goster()
     {
-        Editor.Ayarla(_gpuSecili ? _gpu : _cpu, _gpuSecili ? GpuT4 : CpuT4);
+        Editor.Ayarla(_gpuSecili ? _gpu : _cpu, _gpuSecili ? FanEgrisi.GpuKisilma : FanEgrisi.CpuKisilma);
         CpuDugmesi.Appearance = _gpuSecili ? ControlAppearance.Secondary : ControlAppearance.Primary;
         GpuDugmesi.Appearance = _gpuSecili ? ControlAppearance.Primary : ControlAppearance.Secondary;
         Bilgi();
@@ -147,7 +145,8 @@ public partial class FanSayfasi : UserControl
 
     void Hazir_Click(object sender, RoutedEventArgs e)
     {
-        _cpu = _gpu = HazirEgriler.Hepsi[int.Parse((string)((FrameworkElement)sender).Tag, CultureInfo.InvariantCulture)].Egri;
+        var h = HazirEgriler.Hepsi[int.Parse((string)((FrameworkElement)sender).Tag, CultureInfo.InvariantCulture)];
+        (_cpu, _gpu) = (h.Cpu, h.Gpu);
         Goster();
     }
 }

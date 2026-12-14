@@ -20,6 +20,14 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // MCP modu: Claude'un açtığı stdio sunucusu; çalışan uygulamaya boru üzerinden konuşur, tek örnek sayılmaz.
+        if (e.Args is ["--mcp", ..])
+        {
+            Task.Run(KlavyeMcp.Calistir).GetAwaiter().GetResult();
+            Shutdown();
+            return;
+        }
+
         // Tek örnek: ikinci açılış ilkini gösterip çıkar (Windows ile başlatma iki kayıtla iki kez açabilir).
         _tekOrnek = new Mutex(true, Ad, out var ilk);
         _gosterIstegi = new EventWaitHandle(false, EventResetMode.AutoReset, Ad + ".Goster");

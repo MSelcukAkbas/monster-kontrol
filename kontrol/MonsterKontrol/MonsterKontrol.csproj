@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\klavye\MonsterKlavye\MonsterKlavye.csproj" />
     <ProjectReference Include="..\..\performans\MonsterPerformans\MonsterPerformans.csproj" />
+    <ProjectReference Include="..\..\klavye\MonsterKlavye.Mcp\MonsterKlavye.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

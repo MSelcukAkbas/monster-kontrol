@@ -28,7 +28,7 @@
                 <TextBlock Text="Hazır (iki fana):" Style="{StaticResource Ayrinti}" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <ui:Button Content="Sessiz" Tag="0" Click="Hazir_Click" Margin="0,0,6,0" />
                 <ui:Button Content="Dengeli" Tag="1" Click="Hazir_Click" Margin="0,0,6,0" />
-                <ui:Button Content="Serin" Tag="2" Click="Hazir_Click" />
+                <ui:Button Content="Serin" Tag="3" Click="Hazir_Click" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" AutomationProperties.Name="Fan seçimi">
                 <ui:Button x:Name="CpuDugmesi" Content="CPU fanı" Appearance="Primary" Click="Fan_Click" Margin="0,0,6,0" />

@@ -3,12 +3,12 @@ using MonsterPerformans.Cekirdek.Sensorler;
 
 namespace MonsterPerformans.Cekirdek;
 
-/// <summary>Tüm sensörlerden tek örnek alır. Donanıma yazmaz (gölge mod).</summary>
-public sealed class Ornekleyici(IDchu dchu, PdhSayaclari pdh, Nvml? nvml, BaglamOkuyucu? baglam = null)
+/// <summary>Sensörlerden tek örnek alır. Donanıma yazmaz.</summary>
+public sealed class Ornekleyici(IDchu dchu, PdhSayaclari pdh, Nvml? nvml)
 {
-    public Olcum Oku()
-    {
-        var tampon = dchu.TamponOku(Komutlar.DurumTamponu);
-        return new Olcum(DateTime.Now, DchuDurumu.Coz(tampon), pdh.Oku(), nvml?.Oku(), tampon[..32], baglam?.Oku());
-    }
+    static readonly double?[] PdhYok = new double?[PdhSayaclari.Sayaclar.Length];
+
+    /// <param name="tam">false: yalnız sıcaklık ve fan (DCHU + GPU sıcaklığı); PDH okunmaz, GHz boş kalır.</param>
+    public Olcum Oku(bool tam = true) =>
+        new(DateTime.Now, DchuDurumu.Coz(dchu.TamponOku(Komutlar.DurumTamponu)), tam ? pdh.Oku() : PdhYok, nvml?.Oku(tam));
 }

@@ -34,9 +34,9 @@
 | `0x1AD` turbo oranları 1/2/3/4 çekirdek | **41/41/40/40** (×100 MHz) | ✅ |
 | `0x1A2` TjMax / TCC ofseti | **TjMax 100°C, ofset 10 → etkin sınır 90°C** — 90°C platosunun sebebi işlemcinin kendi TCC'si | ✅ |
 | `0x610` PL1/PL2 | aşağıdaki tablo; **kilit = 0** (yazılabilir — biz yazmıyoruz) | ✅ |
-| `0x601` VR akım sınırı | 0 (kullanılmıyor) | ✅ |
-| `0x1B1` paket termal durum | geçmiş biti 1; yükte "sınıra 9–13°C" | ✅ |
-| `0x64F` kısma nedenleri + geçmiş | **hep 0**, 90°C tam yükte bile | ❓ büyük olasılıkla PawnIO modülü izin vermiyor (beyaz liste) |
+| `0x601` VR akım sınırı | ❓ bilinmiyor: "0" okuması reddedilen okumanın izi (LHM 0.9.6'daki PawnIO modülü 0.2.2'de 0x601 izinli değil; 0.2.7+ ile ve hata denetimli yeniden oku — 15.11 araştırması) | ❓ |
+| `0x1B1` paket termal durum | geçmiş biti 1; yükte "sınıra 9–13°C" (bit 22:16 TjMax 100'e uzaklık, 90'a değil). **Bit 0 = TCC şu an etkin** (canlı kısılma işareti, okunabilir) | ✅ |
+| `0x64F` kısma nedenleri + geçmiş | "hep 0" ölçüm değil: PawnIO IntelMSR beyaz listesinde hiç yok (PR #127 açık), LHM reddi sessizce 0 döndürüyor (15.11 araştırması) | ❌ okunamıyor |
 
 **Güç profillerinin gerçek etkisi (0x610) — test 18 çözüldü:**
 

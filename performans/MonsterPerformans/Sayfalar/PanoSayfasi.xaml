@@ -57,8 +57,7 @@
                 <DockPanel Margin="0,0,0,12">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" AutomationProperties.Name="Grafik süresi">
                         <ui:Button x:Name="Dk1" Content="1 dk" Tag="60" Click="Pencere_Click" Margin="0,0,6,0" Appearance="Primary" />
-                        <ui:Button x:Name="Dk5" Content="5 dk" Tag="300" Click="Pencere_Click" Margin="0,0,6,0" />
-                        <ui:Button x:Name="Dk30" Content="30 dk" Tag="1800" Click="Pencere_Click" />
+                        <ui:Button x:Name="Dk5" Content="5 dk" Tag="300" Click="Pencere_Click" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Rectangle Width="14" Height="3" Fill="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,6,0" />
@@ -68,7 +67,9 @@
                         <Rectangle Width="14" Height="2" Fill="{x:Static s:Grafik.FanRengi}" Margin="0,0,6,0" />
                         <TextBlock Text="CPU fanı %" Style="{StaticResource Ayrinti}" Margin="0,0,16,0" />
                         <Rectangle Width="14" Height="2" Fill="{x:Static s:Grafik.GpuFanRengi}" Margin="0,0,6,0" />
-                        <TextBlock Text="GPU fanı %" Style="{StaticResource Ayrinti}" />
+                        <TextBlock Text="GPU fanı %" Style="{StaticResource Ayrinti}" Margin="0,0,16,0" />
+                        <Rectangle Width="14" Height="2" Fill="{x:Static s:Grafik.GhzRengi}" Margin="0,0,6,0" />
+                        <TextBlock Text="CPU GHz (sağ eksen)" Style="{StaticResource Ayrinti}" />
                     </StackPanel>
                 </DockPanel>
                 <s:Grafik x:Name="Cizim" Grid.Row="1" AutomationProperties.Name="Sıcaklık ve fan grafiği" />

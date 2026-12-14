@@ -8,10 +8,17 @@ using ModelContextProtocol.Server;
 
 // Claude gibi MCP istemcileri için klavye araçları. Klavyeye kendisi yazmaz: çalışan Monster Klavye'ye
 // yerel kanaldan komut iletir (durumun tek sahibi uygulama; ayrıca fan / güç burada hiç yok).
-var builder = Host.CreateApplicationBuilder(args);
-builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace); // stdout MCP'ye ait
-builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<KlavyeAraclari>();
-await builder.Build().RunAsync();
+// MonsterKontrol.exe "--mcp" argümanıyla açılınca bunu çalıştırır (tek exe).
+public static class KlavyeMcp
+{
+    public static async Task Calistir()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace); // stdout MCP'ye ait
+        builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<KlavyeAraclari>();
+        await builder.Build().RunAsync();
+    }
+}
 
 [McpServerToolType]
 public class KlavyeAraclari

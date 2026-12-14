@@ -5,7 +5,8 @@ namespace MonsterPerformans;
 /// <summary>HKCU\...\Run kaydı (yönetici gerekmez). Açılışta pencere gösterilmez, yalnız tepsi. Monster Klavye'den kopya.</summary>
 static class WindowsIleBaslat
 {
-    const string Anahtar = @"Software\Microsoft\Windows\CurrentVersion\Run", Ad = "MonsterPerformans";
+    // Tek exe: klavye ile aynı kayıt, yoksa açılışta exe iki kez başlar
+    const string Anahtar = @"Software\Microsoft\Windows\CurrentVersion\Run", Ad = "MonsterKlavye";
     public const string TepsiArgumani = "--tepsi";
 
     public static bool Acik

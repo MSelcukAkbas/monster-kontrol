@@ -41,6 +41,7 @@ Ham veri: `prototip/kayit/2026-11-10_gercek_yuk.csv` (1 Hz, `etiket` sütunu = t
 - **Bayt 21:** boşta 20, yükte **55–61** (01'de "bir kez 55, oyun") → sıcaklığa benzeyen ikinci bir sensör olabilir. ❓
 - **Test 26 (kısmi ✅):** 10 dk boyunca Monster Klavye 15 kare/sn yazarken ikinci süreç 1 Hz okudu ve mod yazdı: 576 satır, boşluk 0, saçma değer 0, klavye uygulaması ayakta. Resmî protokol değil ama mutex ihtiyacına dair işaret yok.
 - **Test 23 (sonuçsuz):** sonda 15 örnek, en çok 86°C; `Performance Limit Flags` 0, `% Performance Limit` 100. 90°C platosunda tekrar bakılacak (gölge kaydedici artık bu sayaçları yazıyor).
+  - **Cevap (15.11 CS2 kaydı):** 3,5 saatte 4411 sn 90–91°C platosunda, frekans 3,19 → 3,05 GHz'e düşerken bile bayrak hep 0, yüzde hep 100 → **PDH TCC kısılmasını göstermiyor.** Kısılma işareti olarak CPU ≥ 90°C ve NVML 0x20 kullanılır ([02](02-olcumler.md) "15.11 CS2").
 - **PDH `Processor Frequency` taban değeri verir** (2400). Gerçek frekans = 2400 × `% Processor Performance` / 100 (bu yükte 3,1–3,9 GHz).
 - **NVML:** GPU uykudayken sıcaklık/kullanım "Unknown Error" (nvidia-smi 261/271 örnek), güç 4–9 W yine okunuyor; P8. Okuma GPU'yu uyandırmıyor gibi.
 - **"Güvenli durum" serin değil:** firmware otomatiği (%35) gerçek yükte CPU'yu 90°C TCC platosunda tutuyor. İşlemci kendini koruyor ama sürekli 90°C.

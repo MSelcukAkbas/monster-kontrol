@@ -8,9 +8,8 @@ Monster ABRA A5 V16.6 (Clevo) dizüstü için üreticinin Control Center uygulam
 
 - **Klavye:** renk, parlaklık, 11 efekt (nefes, ateş, sıcaklığa göre renk…), tepsi simgesi ve hızlı panel.
 - **Performans:** CPU/GPU sıcaklık, fan, frekans ve güç panosu; hazır ve özel fan/güç profilleri; aşırı ısınmada acil durum korumaları.
-- **Uygulamalar:** en çok CPU/GPU kullanan programlar, anlık ve ortalama değerlerle.
-- **Kayıt:** ölçümler günlük CSV dosyalarına yazılır; açılışta son 30 dakika geri yüklenir.
-- **MCP sunucuları:** Claude gibi yapay zekâ araçları klavyeyi yönetebilir ve performans durumunu okuyabilir (`klavye/MonsterKlavye.Mcp`, `performans/MonsterPerformans.Mcp`).
+- **Geçmiş:** son 5 dakikanın sıcaklık, fan ve CPU GHz grafiği panoda; yalnız bellekte tutulur, diske yazılmaz.
+- **MCP sunucusu:** Claude gibi yapay zekâ araçları klavyeyi yönetebilir (`klavye/MonsterKlavye.Mcp`). Ayrı exe yok: `MonsterKontrol.exe --mcp klavye` stdio MCP sunucusu olarak açılır.
 
 ## Uyumluluk
 

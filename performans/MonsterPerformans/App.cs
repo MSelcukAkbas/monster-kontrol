@@ -8,7 +8,6 @@ using MonsterPerformans.Cekirdek;
 using MonsterPerformans.Cekirdek.Fan;
 using MonsterPerformans.Cekirdek.Guc;
 using MonsterPerformans.Cekirdek.Sensorler;
-using MonsterPerformans.Cekirdek.Uzaktan;
 
 namespace MonsterPerformans;
 
@@ -18,10 +17,13 @@ public static class App
     public static string? DllYolu { get; private set; }
     public static bool NvmlVar { get; private set; }
 
-    /// <summary>Son 30 dk (1 Hz). Yalnız arayüz iş parçacığında yazılır ve okunur.</summary>
-    public static Gecmis<Olcum> Gecmis { get; } = new(1800);
+    /// <summary>Son 5 dk (1 Hz), yalnız bellekte. Yalnız arayüz iş parçacığında yazılır ve okunur.</summary>
+    public static Gecmis<Olcum> Gecmis { get; } = new(300);
     public static string? PlanAdi { get; private set; }
     public static event Action<Olcum>? YeniOlcum;
+
+    /// <summary>Ana pencere görünür (Monster Kontrol yazar). Kapalıyken yalnız sıcaklık ve fan okunur.</summary>
+    public static volatile bool PencereAcik;
 
     /// <summary>Kullanıcı profilleri ve tepsi profili. Yalnız arayüz iş parçacığında.</summary>
     public static PerformansAyarlari Ayarlar { get; private set; } = new();
@@ -61,19 +63,9 @@ public static class App
     /// <summary>Uygulanmış acil kademe (Yok: acil durum yok).</summary>
     public static AcilKademe AcilKademe => _uygulananKademe;
 
-    const int KayitGun = 30;
-    static volatile string? _kayitKlasoru; // null: kayıt kapalı. Örnekleyici iş parçacığı okur
-    static CsvKayitci? _csv; // yalnız örnekleyici iş parçacığında
-    static SurecKayitci? _surecler; // kayıt kapalıyken de ölçer (Pano özeti)
-    public static Gecmis<IReadOnlyList<SurecPayi>> SurecGecmisi { get; } = new(1800);
-    static readonly int CpuMWSirasi = Array.FindIndex(PdhSayaclari.Sayaclar, s => s.Sutun == "cpu_mW");
-    static string? _csvKlasoru;
-    static DateOnly _temizlik;
-
     static DchuCihazi? _dchu;
     static PdhSayaclari? _pdh;
     static Nvml? _nvml;
-    static KomutKanali? _kanal;
     static readonly CancellationTokenSource _dur = new();
     static Task? _ornekleme;
     static Dispatcher _arayuz = null!;
@@ -95,28 +87,14 @@ public static class App
         NvmlVar = _nvml is not null;
         Ayarlar = PerformansAyarlari.Oku(PerformansAyarlari.VarsayilanYol);
         AyarlariYansit();
-        // Önceki oturumun son 30 dk'sı: grafik ve Uygulamalar sayfası yeniden açılışta boş kalmasın (örnekleme başlamadan)
-        if (_kayitKlasoru is { } gecmisKlasoru)
-            try
-            {
-                foreach (var o in GecmisYukleyici.Olcumler(gecmisKlasoru, DateTime.Now, 1800)) Gecmis.Ekle(o);
-                foreach (var p in GecmisYukleyici.Surecler(gecmisKlasoru, DateTime.Now, 1800)) SurecGecmisi.Ekle(p);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Debug.WriteLine($"Geçmiş okunamadı: {ex.Message}"); }
 
         // Açılışta yalnız okuma; yeniden uygulama ayarı açıksa son profil 3 sn sonra yazılır
         if (_dchu is not null)
         {
-            _ornekleme = Task.Run(() => Ornekle(new Ornekleyici(_dchu, _pdh, _nvml, new BaglamOkuyucu(new WindowsGucPlani())), _dur.Token));
+            _ornekleme = Task.Run(() => Ornekle(new Ornekleyici(_dchu, _pdh, _nvml), _dur.Token));
             _ = YenidenUygula("Açılış");
             SystemEvents.PowerModeChanged += GucDegisti;
         }
-
-        _kanal = new KomutKanali(new Dictionary<string, Func<object>>
-        {
-            ["durum"] = Durum,
-            ["profiller"] = () => new { tamam = true, etkin = EtkinProfil, profiller = Ayarlar.Hepsi.Select(p => new { ad = p.Ad, guc = p.Guc.ToString(), fan = p.Fan.ToString(), hazir = HazirProfiller.Kilitli(p) }) },
-        }, f => arayuz.Invoke(f));
 
         WindowsIleBaslat.YoluTazele();
     }
@@ -132,7 +110,7 @@ public static class App
             {
                 try
                 {
-                    var o = ornekleyici.Oku();
+                    var o = ornekleyici.Oku(PencereAcik || OlcumSuruyor); // "Ölçüm yap" GHz ister
                     var ad = WindowsGucPlani.Ad(plan.Etkin);
                     _ = _arayuz.BeginInvoke(() =>
                     {
@@ -141,7 +119,6 @@ public static class App
                         YeniOlcum?.Invoke(o);
                         AcilKontrol(o);
                     });
-                    Kaydet(o);
                     FanDongusu(o);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -156,10 +133,18 @@ public static class App
     // true başlar: önceki oturum çöktüyse asılı kalan 0x68 sabit hızı ilk örnekte 0x69 ile temizlenir
     static bool _yazilimFani = true;
     static int? _sonGpuC;
+    static int _cpuFan, _gpuFan; // son yazılan %: FanEgrisi.Yumusat inişi buna göre sınırlar
+    static uint _sonFanYazisi;
+    static int _fanYenile = 1; // 1: değer aynı olsa da yaz (açılış, profil yazıldı, uykudan dönüş)
+    static readonly SicaklikSuzgeci _cpuSuzgeci = new(), _gpuSuzgeci = new();
+    // Dengeli ve Sessiz'in fanı; profil değişince yeniden kurulur. Yalnız örnekleyici iş parçacığında
+    static KademeliFan? _kademeli;
+    static Profil? _kademeliProfili;
 
     /// <summary>
-    /// Örnekleyici iş parçacığında, 1 Hz. Özel fanlı profilde (acil yokken) fanları EC değil uygulama yönetir: iki eğri
-    /// hesaplanıp 0x68 ile yazılır. EC'nin eğrisine dönüşte (0x69) CPU fanı %95'e fırlayıp 1 puan/sn iniyor, bu yüzden
+    /// Örnekleyici iş parçacığında, 1 Hz. Özel fanlı profilde (acil yokken; acilin her kademesi fanları Maksimum yapar)
+    /// fanları EC değil uygulama yönetir: iki eğri hesaplanıp 0x68 ile yazılır (kısılma noktasında %100, iniş saniyede
+    /// 1 puan). EC'nin eğrisine dönüşte (0x69) CPU fanı %95'e fırlayıp 1 puan/sn iniyor, bu yüzden
     /// 0x69 yalnız koşul bozulunca (acil Maksimum, Özel olmayan profil) ve çıkışta. GPU uykudayken EC GPU fanını durdurur:
     /// o zaman <see cref="FanEgrisi.UykuHedefi"/>. Çökmede son hız asılı kalır; EC'nin 90°C+ koruması sürer.
     /// </summary>
@@ -170,19 +155,45 @@ public static class App
         var p = _temel;
         try
         {
+            // Süzgeçler her örnekte beslenir: yazılım fanı yeniden başlayınca eski sıcaklık kalmasın
+            var cpuC = _cpuSuzgeci.Ekle(o.Dchu.CpuC);
+            // NVML yükte arada boş döner: uyanıkken son geçerli GPU sıcaklığı, hiç yoksa CPU'nunki
+            int? gpuC = null;
+            if (!GucDurumu.Uyuyor()) gpuC = _gpuSuzgeci.Ekle((_sonGpuC = o.Gpu?.C ?? _sonGpuC ?? o.Dchu.CpuC).Value);
+            else _gpuSuzgeci.Temizle();
             if (p is { Fan: FanModu.Ozel } && _uygulananKademe == AcilKademe.Yok)
             {
-                // NVML yükte arada boş döner: uyanıkken son geçerli GPU sıcaklığı, hiç yoksa CPU'nunki
-                int? gpuC = null;
-                if (!GucDurumu.Uyuyor()) gpuC = _sonGpuC = o.Gpu?.C ?? _sonGpuC ?? o.Dchu.CpuC;
-                var h = FanEgrisi.Hedef(p.CpuEgrisi, p.GpuEgrisi, o.Dchu.CpuC, gpuC);
-                _dchu.Yaz(Komutlar.FanHizi, FanEgrisi.Duty(h.Cpu) | (uint)FanEgrisi.Duty(h.Gpu) << 8);
+                var tablo = ReferenceEquals(p, HazirProfiller.Dengeli) ? KademeTablosu.Dengeli
+                    : ReferenceEquals(p, HazirProfiller.Sessiz) ? KademeTablosu.Sessiz : null;
+                if (tablo is not null)
+                {
+                    if (!ReferenceEquals(_kademeliProfili, p)) (_kademeli, _kademeliProfili) = (new KademeliFan(tablo), p);
+                    (_cpuFan, _gpuFan) = _kademeli!.Adim(Math.Max(cpuC, gpuC ?? cpuC), gpuC); // yavaşlama içinde
+                }
+                else
+                {
+                    _kademeliProfili = null;
+                    var h = FanEgrisi.Hedef(p.CpuEgrisi, p.GpuEgrisi, cpuC, gpuC);
+                    (_cpuFan, _gpuFan) = (FanEgrisi.Yumusat(h.Cpu, _cpuFan), FanEgrisi.Yumusat(h.Gpu, _gpuFan));
+                }
+                var deger = FanEgrisi.Duty(_cpuFan) | (uint)FanEgrisi.Duty(_gpuFan) << 8;
+                // Her DCHU yazması kernel'de ms'ler sürer; EC son hızı tutar, değişmeyeni yeniden yazmaya gerek yok
+                if (Interlocked.Exchange(ref _fanYenile, 0) == 1 || deger != _sonFanYazisi || !_yazilimFani)
+                {
+                    _dchu.Yaz(Komutlar.FanHizi, deger);
+                    _sonFanYazisi = deger;
+                }
                 _yazilimFani = true;
             }
-            else if (_yazilimFani)
+            else
             {
-                _dchu.Yaz(Komutlar.FanOtomatik, 0x0F);
-                _yazilimFani = false;
+                _cpuFan = _gpuFan = 0; // yeniden başlarken eğri hemen uygulanır
+                _kademeliProfili = null;
+                if (_yazilimFani)
+                {
+                    _dchu.Yaz(Komutlar.FanOtomatik, 0x0F);
+                    _yazilimFani = false;
+                }
             }
         }
         catch (Exception ex) { Debug.WriteLine($"Fan döngüsü yazamadı: {ex.Message}"); }
@@ -289,7 +300,7 @@ public static class App
             try { gpuYuku = await gpu; }
             catch (Exception ex) // GPU yükü isteğe bağlı: ne olursa olsun CPU yükü sürer
             {
-                Olay($"Ölçüm: GPU yükü başlamadı ({ex.Message}), yalnız CPU yüklendi");
+                Debug.WriteLine($"Ölçüm: GPU yükü başlamadı ({ex.Message}), yalnız CPU yüklendi");
             }
             await cpu;
         }
@@ -316,96 +327,31 @@ public static class App
         var kiyas = s.Kiyas(OlcumSonucu.Oku(OlcumSonucu.VarsayilanYol));
         try { OlcumSonucu.Ekle(OlcumSonucu.VarsayilanYol, s); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Debug.WriteLine($"Ölçüm saklanamadı: {ex.Message}"); }
-        Olay($"Ölçüm {p.Ad} {saniye} sn: {s.Satir()}" + (kiyas is null ? "" : $" · {kiyas}"));
         return (s, kiyas);
-    }
-
-    /// <summary>Kanal "durum": son örnek ve uygulama durumu (arayüz iş parçacığında).</summary>
-    static object Durum()
-    {
-        var o = Gecmis.Son(1).FirstOrDefault();
-        var d = o?.Dchu;
-        return new
-        {
-            tamam = true,
-            donanim = DonanimVar,
-            hata = DonanimHatasi,
-            zaman = o?.Zaman,
-            cpu = d is { Gecerli: true } ? new { c = d.Value.CpuC, duty = d.Value.CpuDuty, rpm = d.Value.CpuRpm } : null,
-            gpu = d is null ? null : new { c = o!.Gpu?.C, duty = d.Value.GpuDuty, rpm = d.Value.GpuRpm, watt = o.Gpu?.Watt, kullanim = o.Gpu?.Kullanim },
-            mhz = o?.GercekMHz,
-            plan = PlanAdi,
-            profil = EtkinProfil,
-            fan = _temel?.Fan.ToString(),
-            acil = _uygulananKademe.ToString(),
-            mesgul = Mesgul,
-            sonIslem = SonIslem,
-        };
     }
 
     static void GucDegisti(object? sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume) _arayuz.BeginInvoke(() => YenidenUygula("Uykudan dönüş"));
-    }
-
-    /// <summary>Örnekleyici iş parçacığında: günlük CSV (ham tampon dahil); 30 günden eskiler dakikalık özete iner.</summary>
-    static void Kaydet(Olcum o)
-    {
-        var klasor = _kayitKlasoru;
-        if (klasor != _csvKlasoru)
-        {
-            _csv?.Dispose();
-            _csv = klasor is null ? null : new CsvKayitci(klasor);
-            _csvKlasoru = klasor;
-        }
-        try
-        {
-            _surecler ??= new SurecKayitci();
-            _surecler.Klasor = klasor;
-            var paylar = _surecler.Yaz(o.Zaman, CpuMWSirasi < o.Pdh.Length ? o.Pdh[CpuMWSirasi] : null);
-            _ = _arayuz.BeginInvoke(() => SurecGecmisi.Ekle(paylar));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            Debug.WriteLine($"Süreç örneği alınamadı: {ex.Message}"); // ana CSV etkilenmesin
-        }
-        if (_csv is null) return;
-        var bugun = DateOnly.FromDateTime(o.Zaman);
-        if (bugun != _temizlik)
-        {
-            _temizlik = bugun;
-            CsvKayitci.Temizle(klasor!, KayitGun, bugun);
-            SurecKayitci.Temizle(klasor!, KayitGun, bugun);
-        }
-        _csv.Yaz(o, new UygulamaDurumu(EtkinProfil, _temel?.Fan.ToString(), _uygulananKademe.ToString(), OlcumSuruyor));
-    }
-
-    /// <summary>Uygulama, acil durum ve doğrulama olayları: kayıt klasöründe olaylar.log.</summary>
-    static void Olay(string satir)
-    {
-        if (_kayitKlasoru is not { } k) return;
-        try
-        {
-            Directory.CreateDirectory(k);
-            File.AppendAllText(Path.Combine(k, "olaylar.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {satir}{Environment.NewLine}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Debug.WriteLine($"Olay yazılamadı: {ex.Message}"); }
+        if (e.Mode != PowerModes.Resume) return;
+        Interlocked.Exchange(ref _fanYenile, 1); // EC uykuda fan hızını unutmuş olabilir
+        _arayuz.BeginInvoke(() => YenidenUygula("Uykudan dönüş"));
     }
 
     static async Task Calistir(Func<ProfilUygulayici, IReadOnlyList<AdimSonucu>> islem, string baslik, string? etkin)
     {
         if (_uygulayici is not { } u || Uygulaniyor) return;
         Uygulaniyor = true;
+        _fanYenile = 1;
         DurumDegisti?.Invoke();
         try
         {
             var s = await Task.Run(() => islem(u));
             EtkinProfil = etkin;
             SonIslem = $"{baslik} · {Ozet(s)}";
-            Olay(SonIslem);
         }
         finally
         {
+            Interlocked.Exchange(ref _fanYenile, 1); // profil fan durumunu değiştirmiş olabilir
             Uygulaniyor = false;
             DurumDegisti?.Invoke();
         }
@@ -431,7 +377,6 @@ public static class App
     {
         _acil.Esik = Ayarlar.AcilEsik;
         ProfilUygulayici.EnYuksekMhz = Ayarlar.EnYuksekMhz;
-        _kayitKlasoru = Ayarlar.KayitTut ? Ayarlar.Kayit : null;
     }
 
     public static void PencereyiGoster()
@@ -452,11 +397,8 @@ public static class App
     public static void Durdur()
     {
         SystemEvents.PowerModeChanged -= GucDegisti;
-        _kanal?.Dispose();
         _dur.Cancel();
         _ornekleme?.Wait(TimeSpan.FromSeconds(2));
-        _csv?.Dispose();
-        _surecler?.Dispose();
         if (_fanDegisti)
         {
             try { _uygulayici?.FanOtomatigeDon(AcilDurum.Uyarla(_temel ?? HazirProfiller.Dengeli, _uygulananKademe).Guc); }

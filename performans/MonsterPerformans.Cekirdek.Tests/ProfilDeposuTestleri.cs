@@ -77,7 +77,30 @@ public class ProfilDeposuTestleri : IDisposable
 
     [Fact]
     public void Hazir_egriler_iki_fan_icin_gecerli() =>
-        Assert.All(HazirEgriler.Hepsi, h => { Assert.Null(h.Egri.Hata(100)); Assert.Null(h.Egri.Hata(99)); });
+        Assert.All(HazirEgriler.Hepsi, h =>
+        {
+            Assert.Null(h.Cpu.Hata(FanEgrisi.CpuKisilma));
+            Assert.Null(h.Gpu.Hata(FanEgrisi.GpuKisilma));
+            Assert.Null(h.Cpu.Hata(100)); // EC'nin 4. noktası (komut 14 doğrulaması)
+            Assert.Null(h.Gpu.Hata(99));
+        });
+
+    [Fact]
+    public void Kisilma_noktasini_asan_eski_egri_rampaya_tasinir()
+    {
+        // Kullanıcının profilleri (15.11): "ultra Sessiz" GPU t3 = 85 = kısılma noktası, "custom" CPU t3 = 88 (2°C'lik dik rampa)
+        File.WriteAllText(_yol, """{"Profiller":[{"Ad":"ultra Sessiz","Guc":"Sessiz","WindowsPlani":"381b4222-f694-41f0-9685-ff5bb260df2e","FrekansYuzde":35,"Turbo":false,"Fan":"Ozel","CpuEgrisi":{"T2":50,"D2":20,"T3":85,"D3":45},"GpuEgrisi":{"T2":50,"D2":25,"T3":85,"D3":55}},{"Ad":"custom","Guc":"Eglence","WindowsPlani":"cfda36e9-41fd-4b93-b905-94299a13d052","FrekansYuzde":85,"Turbo":true,"Fan":"Otomatik","CpuEgrisi":{"T2":50,"D2":25,"T3":88,"D3":48},"GpuEgrisi":{"T2":50,"D2":65,"T3":85,"D3":90}}]}""");
+        var l = PerformansAyarlari.Oku(_yol).Profiller;
+        Assert.Equal(new FanEgrisi(50, 25, 85, 46), l[1].CpuEgrisi); // 85°C'de eski eğrinin değeri: 25 + 23×35/38 (= hazır Dengeli)
+        Assert.Equal(new FanEgrisi(50, 65, 80, 86), l[1].GpuEgrisi);
+        var p = l[0];
+        Assert.Equal(new FanEgrisi(50, 20, 85, 45), p.CpuEgrisi); // t3 = 90 − 5: dokunulmaz
+        Assert.Equal(new FanEgrisi(50, 25, 80, 50), p.GpuEgrisi); // 80°C'de eski eğrinin değeri: 25 + 30×30/35
+        var eski = new FanEgrisi(50, 25, 85, 55);
+        for (var c = 30; c <= 80; c++)
+            Assert.InRange(p.GpuEgrisi.Deger(c, FanEgrisi.GpuKisilma) - eski.Deger(c, FanEgrisi.GpuKisilma), -1, 1);
+        Assert.Equal(100, p.GpuEgrisi.Deger(FanEgrisi.GpuKisilma, FanEgrisi.GpuKisilma));
+    }
 
     [Fact]
     public void Guvenli_durum_sirasi()
@@ -105,12 +128,10 @@ public class ProfilDeposuTestleri : IDisposable
     {
         File.WriteAllText(_yol, """{"Profiller":[],"TepsiProfili":null}""");
         var a = PerformansAyarlari.Oku(_yol);
-        Assert.Equal(92, a.AcilEsik);
+        Assert.Equal(96, a.AcilEsik);
         Assert.False(a.YenidenUygula);
-        Assert.True(a.KayitTut);
         Assert.Equal(4100, a.EnYuksekMhz);
         Assert.Equal(DogrulamaPolitikasi.FanOtomatik, a.DogrulamaHatasi);
-        Assert.Equal(PerformansAyarlari.VarsayilanKayitKlasoru, a.Kayit);
     }
 
     [Fact]

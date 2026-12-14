@@ -19,19 +19,23 @@ public class AcilDurumTestleri
         Assert.Equal(AcilKademe.Yok, Calistir(a, 2, 92));
         Assert.Equal(AcilKademe.Yok, a.Adim(91, null)); // sayaç sıfırlandı
         Assert.Equal(AcilKademe.Yok, Calistir(a, 2, 93));
-        Assert.Equal(AcilKademe.Frekans, a.Adim(93, null));
+        Assert.Equal(AcilKademe.Fan, a.Adim(93, null));
     }
 
     [Fact]
-    public void Gpu_87_de_tetikler() => Assert.Equal(AcilKademe.Frekans, Calistir(new AcilDurum(), 3, 60, 87));
+    public void Gpu_90_da_tetikler_87_kartin_kendi_hedefi()
+    {
+        Assert.Equal(AcilKademe.Fan, Calistir(new AcilDurum(), 3, 60, 90));
+        Assert.Equal(AcilKademe.Yok, Calistir(new AcilDurum(), 100, 60, 87));
+    }
 
     [Fact]
     public void Gpu_bos_okumalari_arada_tutulur()
     {
         var a = new AcilDurum();
-        a.Adim(60, 88);
+        a.Adim(60, 90);
         a.Adim(60, null);
-        Assert.Equal(AcilKademe.Frekans, a.Adim(60, 88));
+        Assert.Equal(AcilKademe.Fan, a.Adim(60, 90));
     }
 
     [Fact]
@@ -40,7 +44,7 @@ public class AcilDurumTestleri
         var a = new AcilDurum();
         Calistir(a, 3, 95);
         a.Adim(80, 88);
-        Assert.Equal(AcilKademe.Frekans, Calistir(a, 64, 80)); // ilk 5 sn GPU hâlâ 88 sayılır
+        Assert.Equal(AcilKademe.Fan, Calistir(a, 64, 80)); // ilk 5 sn GPU hâlâ 88 sayılır
         Assert.Equal(AcilKademe.Yok, a.Adim(80, null));
     }
 
@@ -49,8 +53,8 @@ public class AcilDurumTestleri
     {
         var a = new AcilDurum();
         Calistir(a, 3, 95);
-        Assert.Equal(AcilKademe.Frekans, Calistir(a, 29, 95));
-        Assert.Equal(AcilKademe.Fan, a.Adim(95, null));
+        Assert.Equal(AcilKademe.Fan, Calistir(a, 29, 95));
+        Assert.Equal(AcilKademe.Frekans, a.Adim(95, null));
         Assert.Equal(AcilKademe.Guc, Calistir(a, 30, 95));
         Assert.Equal(AcilKademe.Guc, Calistir(a, 100, 95)); // son kademe
     }
@@ -60,7 +64,7 @@ public class AcilDurumTestleri
     {
         var a = new AcilDurum();
         Calistir(a, 3, 95);
-        Assert.Equal(AcilKademe.Frekans, Calistir(a, 300, 88)); // 85–91: ne sıcak ne serin
+        Assert.Equal(AcilKademe.Fan, Calistir(a, 300, 88)); // 85–91: ne sıcak ne serin
     }
 
     [Fact]
@@ -69,9 +73,9 @@ public class AcilDurumTestleri
         var a = new AcilDurum();
         Calistir(a, 3, 95);
         Calistir(a, 59, 80);
-        Assert.Equal(AcilKademe.Frekans, a.Adim(null, null)); // sensör hatası sayacı sıfırlar
-        Assert.Equal(AcilKademe.Frekans, Calistir(a, 59, 80));
-        Assert.Equal(AcilKademe.Frekans, a.Adim(80, 86)); // GPU hâlâ sıcak
+        Assert.Equal(AcilKademe.Fan, a.Adim(null, null)); // sensör hatası sayacı sıfırlar
+        Assert.Equal(AcilKademe.Fan, Calistir(a, 59, 80));
+        Assert.Equal(AcilKademe.Fan, a.Adim(80, 86)); // GPU hâlâ sıcak
         Assert.Equal(AcilKademe.Yok, Calistir(a, 60, 80, 70));
         Assert.Equal(AcilKademe.Yok, Calistir(a, 2, 95)); // yeniden 3 örnek gerekir
     }
@@ -79,16 +83,16 @@ public class AcilDurumTestleri
     [Theory]
     [InlineData(90, 92)]
     [InlineData(94, 94)]
-    [InlineData(99, 95)]
-    public void Esik_92_95_arasinda_kalir(int verilen, int beklenen) => Assert.Equal(beklenen, new AcilDurum { Esik = verilen }.Esik);
+    [InlineData(99, 96)]
+    public void Esik_92_96_arasinda_kalir(int verilen, int beklenen) => Assert.Equal(beklenen, new AcilDurum { Esik = verilen }.Esik);
 
     [Fact]
-    public void Uyarla_birikimli_ve_frekansi_yukseltmez()
+    public void Uyarla_birikimli_once_fan_ve_frekansi_yukseltmez()
     {
         var p = HazirProfiller.Performans with { Fan = FanModu.Ozel };
         Assert.Same(p, AcilDurum.Uyarla(p, AcilKademe.Yok));
-        Assert.Equal(p with { FrekansYuzde = 80 }, AcilDurum.Uyarla(p, AcilKademe.Frekans));
-        Assert.Equal(p with { FrekansYuzde = 80, Fan = FanModu.Maksimum }, AcilDurum.Uyarla(p, AcilKademe.Fan));
+        Assert.Equal(p with { Fan = FanModu.Maksimum }, AcilDurum.Uyarla(p, AcilKademe.Fan)); // fanda pay varken frekans kısılmaz
+        Assert.Equal(p with { FrekansYuzde = 80, Fan = FanModu.Maksimum }, AcilDurum.Uyarla(p, AcilKademe.Frekans));
         Assert.Equal(p with { FrekansYuzde = 60, Fan = FanModu.Maksimum, Guc = GucSeviyesi.Sessiz }, AcilDurum.Uyarla(p, AcilKademe.Guc));
         Assert.Equal(50, AcilDurum.Uyarla(p with { FrekansYuzde = 50 }, AcilKademe.Guc).FrekansYuzde);
     }

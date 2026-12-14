@@ -11,10 +11,66 @@ public class FanTestleri
     [InlineData(30, 15, 25)]  // t2 altı: d2=25 → CPU en az %15
     [InlineData(69, 15, 36)]  // 50–88 arası doğrusal: 25 + 23×19/38 = 36
     [InlineData(88, 18, 48)]
-    [InlineData(94, 44, 74)]  // t3 sonrası 100°C/%100'e
-    [InlineData(105, 70, 100)]
+    [InlineData(89, 44, 74)]  // t3 sonrası kısılma noktasına (90°C) %100'e: 48 + 52×1/2
+    [InlineData(90, 100, 100)] // kısılma noktasında iki fan da tam
+    [InlineData(105, 100, 100)]
     public void Uyku_hedefi_gpu_egriyi_ustlenir_cpu_30_asagida(int c, int cpu, int gpu) =>
         Assert.Equal((cpu, gpu), new FanEgrisi(50, 25, 88, 48).UykuHedefi(c));
+
+    public static TheoryData<string, FanEgrisi, FanEgrisi> HazirEgriCiftleri()
+    {
+        var v = new TheoryData<string, FanEgrisi, FanEgrisi>();
+        foreach (var p in Guc.HazirProfiller.Hepsi) v.Add(p.Ad, p.CpuEgrisi, p.GpuEgrisi);
+        foreach (var h in Guc.HazirEgriler.Hepsi) v.Add("hazır " + h.Ad, h.Cpu, h.Gpu);
+        return v;
+    }
+
+    /// <summary>Kullanıcı kuralı: her profilde fan, çip kendini kısmaya başladığı sıcaklıkta tam; öncesinde azalmaz.</summary>
+    [Theory]
+    [MemberData(nameof(HazirEgriCiftleri))]
+    public void Kisilma_noktasinda_fan_tam_oncesinde_azalmaz(string ad, FanEgrisi cpu, FanEgrisi gpu)
+    {
+        foreach (var (e, k) in new[] { (cpu, FanEgrisi.CpuKisilma), (gpu, FanEgrisi.GpuKisilma) })
+        {
+            Assert.Null(e.Hata(k));
+            Assert.True(e.T3 <= k - FanEgrisi.RampaC, $"{ad}: rampa en az {FanEgrisi.RampaC}°C");
+            Assert.True(e.Deger(k - 1, k) < 100, ad);
+            for (var c = 20; c < 110; c++) Assert.True(e.Deger(c, k) <= e.Deger(c + 1, k), $"{ad} {c}°C");
+            Assert.Equal(100, e.Deger(k, k));
+        }
+        Assert.Equal((100, 100), FanEgrisi.Hedef(cpu, gpu, FanEgrisi.CpuKisilma, FanEgrisi.GpuKisilma));
+        Assert.Equal((100, 100), FanEgrisi.Hedef(cpu, gpu, FanEgrisi.CpuKisilma, null)); // GPU uykudayken de
+    }
+
+    [Fact]
+    public void Kisilma_noktasindaki_t3_bolmeden_tam_verir()
+    {
+        var e = new FanEgrisi(50, 25, 85, 55); // 15.11 öncesi GPU eğrisi, kısılma 85
+        Assert.Equal(54, e.Deger(84, FanEgrisi.GpuKisilma)); // 25 + 30×34/35
+        Assert.Equal(100, e.Deger(85, FanEgrisi.GpuKisilma));
+        Assert.Equal(100, e.Deger(90, FanEgrisi.GpuKisilma));
+    }
+
+    [Fact]
+    public void Suzgec_tek_saniyelik_sicramayi_atar_kalici_degisimi_izler()
+    {
+        var s = new SicaklikSuzgeci();
+        Assert.Equal(80, s.Ekle(80));
+        Assert.Equal(85, s.Ekle(90)); // pencere dolana kadar ortalama
+        s.Temizle();
+        for (var i = 0; i < 13; i++) s.Ekle(80);
+        Assert.Equal(80, s.Ekle(95)); // tek saniyelik sıçrama uçtan atılır
+        for (var i = 0; i < 11; i++) s.Ekle(90);
+        Assert.Equal(90, s.Ekle(90)); // kalıcı artış 13 sn içinde tam geçer
+    }
+
+    [Theory]
+    [InlineData(100, 46, 100)] // hemen hızlanır
+    [InlineData(46, 100, 99)]  // saniyede 1 puan iner
+    [InlineData(46, 47, 46)]
+    [InlineData(46, 0, 46)]    // döngü yeni başladı
+    public void Fan_hemen_hizlanir_yavas_iner(int hedef, int onceki, int beklenen) =>
+        Assert.Equal(beklenen, FanEgrisi.Yumusat(hedef, onceki));
 
     [Fact]
     public void Hedef_uyanikken_iki_egri_uykudayken_uyku_hedefi()

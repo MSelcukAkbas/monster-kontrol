@@ -3,6 +3,7 @@ namespace MonsterPerformans.Cekirdek.Fan;
 /// <summary>
 /// EC fan eğrisinin değiştirilebilen 2. ve 3. noktası (°C, fan %). 1. ve 4. nokta EC'de sabit,
 /// komut 14 onları taşımaz (docs/01). EC'de CPU 4. noktası (100°C, 255), GPU'nunki (99°C, 255).
+/// Yazılım fan döngüsü (<see cref="Deger"/>) ise 4. noktayı kısılma noktasına (<see cref="CpuKisilma"/>, <see cref="GpuKisilma"/>) çeker.
 /// </summary>
 public readonly record struct FanEgrisi(int T2, int D2, int T3, int D3)
 {
@@ -12,26 +13,44 @@ public readonly record struct FanEgrisi(int T2, int D2, int T3, int D3)
     /// <summary>Özel modda en düşük fan %. %10 donanımda kararlı (docs/01, 11.11 merdiveni); kullanıcı kararı: hiçbir fan %15 altına inmez.</summary>
     public const int EnAz = 15;
 
-    /// <summary>Geçersizse nedenini verir. <paramref name="t4Canli"/> = EC'deki 4. noktanın sıcaklığı (tampon 13).</summary>
+    /// <summary>
+    /// Kısılma noktası: yazılım eğrisi burada %100 olur (kullanıcı kararı, tüm profiller). CPU: TjMax 100 − TCC ofseti 10
+    /// (MSR 0x1A2), 89°C'ye kadar frekans tam. GPU: NVML ısı yavaşlatması (0x20) 84°C'de örneklerin %30'u, 85°C'de %80'i
+    /// (15.11 CS2 kaydı, docs/02); NVML'in 87°C "en yüksek çalışma" değeri geç kalır. EC eğrisi (komut 14) T4 ile kalır.
+    /// </summary>
+    public const int CpuKisilma = 90, GpuKisilma = 85;
+
+    /// <summary>t3 kısılma noktasından en az bu kadar önce: rampa en çok ~11 puan/°C dik kalsın (2°C'lik rampa 26 puan/°C'ydi).</summary>
+    public const int RampaC = 5;
+
+    /// <summary>
+    /// Geçersizse nedenini verir. <paramref name="t4Canli"/> = 4. noktanın sıcaklığı: EC'ye yazarken tampon 13'teki,
+    /// düzenleyicide kısılma noktası.
+    /// </summary>
     public string? Hata(int t4Canli) =>
         !(T1 < T2 && T2 < T3 && T3 < t4Canli) ? $"Sıcaklıklar {T1} < t2 < t3 < {t4Canli} olmalı (t2={T2}, t3={T3})"
         : !(EnAz <= D2 && D2 <= D3 && D3 <= D4) ? $"Fan %: {EnAz} ≤ d2 ≤ d3 ≤ {D4} olmalı (d2={D2}, d3={D3})"
         : null;
 
-    /// <summary>Eğrinin bu sıcaklıktaki fan %'si: t2 altı d2 (düz), t2–t3–100°C arası doğrusal.</summary>
-    public int Deger(int c) =>
-        c <= T2 ? D2
+    /// <summary>
+    /// Eğrinin bu sıcaklıktaki fan %'si: t2 altı d2 (düz), t2–t3 doğrusal, t3'ten <paramref name="kisilma"/>'ya %100'e doğrusal,
+    /// sonrası %100. Önce kısılma sınanır: elle bozulmuş t3 ≥ kısılma eğrisi de orada %100 olur, sıfıra bölmez.
+    /// </summary>
+    public int Deger(int c, int kisilma) =>
+        c >= kisilma ? D4
+        : c <= T2 ? D2
         : c <= T3 ? D2 + (D3 - D2) * (c - T2) / (T3 - T2)
-        : c >= T4 ? D4
-        : D3 + (D4 - D3) * (c - T3) / (T4 - T3);
+        : D3 + (D4 - D3) * (c - T3) / (kisilma - T3);
 
     /// <summary>
     /// GPU uykudayken EC GPU fanını durdurur (GPU sıcaklığı yok). Isı boruları ortak, GPU fanı daha sessiz:
-    /// CPU eğrisinin istediğini GPU fanı üstlenir, CPU fanı 30 puan aşağıda (en az %15). Dönüş: (CPU %, GPU %).
+    /// CPU eğrisinin istediğini GPU fanı üstlenir, CPU fanı 30 puan aşağıda (en az %15); kısılma noktasında ikisi de %100.
+    /// Dönüş: (CPU %, GPU %).
     /// </summary>
     public (int Cpu, int Gpu) UykuHedefi(int cpuC)
     {
-        var x = Deger(cpuC);
+        if (cpuC >= CpuKisilma) return (D4, D4);
+        var x = Deger(cpuC, CpuKisilma);
         return (Math.Max(EnAz, x - UykuFarki), Math.Max(EnAz, x));
     }
 
@@ -39,7 +58,13 @@ public readonly record struct FanEgrisi(int T2, int D2, int T3, int D3)
 
     /// <summary>Yazılım fan döngüsünün hedefi (CPU %, GPU %). <paramref name="gpuC"/> null = GPU uykuda.</summary>
     public static (int Cpu, int Gpu) Hedef(FanEgrisi cpu, FanEgrisi gpu, int cpuC, int? gpuC) =>
-        gpuC is { } g ? (Math.Max(EnAz, cpu.Deger(cpuC)), Math.Max(EnAz, gpu.Deger(g))) : cpu.UykuHedefi(cpuC);
+        gpuC is { } g ? (Math.Max(EnAz, cpu.Deger(cpuC, CpuKisilma)), Math.Max(EnAz, gpu.Deger(g, GpuKisilma))) : cpu.UykuHedefi(cpuC);
+
+    /// <summary>
+    /// Fan hemen hızlanır, saniyede en çok 1 puan yavaşlar (EC'nin kendi eğrisi de böyle iner): sensör ±1°C oynarken
+    /// kısılma rampasının dik kısmı fanı inip kaldırmasın.
+    /// </summary>
+    public static int Yumusat(int hedef, int onceki) => Math.Max(hedef, onceki - 1);
 
     /// <summary>Fan % → EC duty (0–255), yarım yukarı yuvarlanır.</summary>
     public static byte Duty(int yuzde) => (byte)((yuzde * 255 + 50) / 100);

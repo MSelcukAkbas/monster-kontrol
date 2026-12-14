@@ -7,8 +7,8 @@ public class OlcumSonucuTestleri
     static readonly DateTime T = new(2026, 11, 11, 21, 0, 0);
 
     static Olcum O(int cpuC, int duty, double? mhz, int? gpuC, double? watt) =>
-        new(T, new DchuDurumu(cpuC, 50, duty, 35, 3000, 2000, 1), [null, 100.0, mhz, null, null, null],
-            new GpuDurumu(gpuC, 99, watt, 1500), new byte[32]);
+        new(T, new DchuDurumu(cpuC, 50, duty, 35, 3000, 2000, 1), [null, 100.0, mhz],
+            new GpuDurumu(gpuC, 99, watt, 1500));
 
     [Fact]
     public void Ozet_gecersiz_cpu_ornegini_atlar()
