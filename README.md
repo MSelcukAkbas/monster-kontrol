@@ -4,6 +4,14 @@
 
 Monster ABRA A5 V16.6 (Clevo) dizüstü için üreticinin Control Center uygulamasının yerine geçen tek bir Windows uygulaması: klavye ışığı, fan ve güç denetimi, sistem izleme.
 
+## Ekran görüntüleri
+
+| Efektler | Işık |
+|---|---|
+| ![Efektler: on bir klavye efekti ve canlı önizleme](docs/ekran/monster-efektler.png) | ![Işık: renk ve parlaklık](docs/ekran/monster-klavye-isik.png) |
+| **Fan eğrisi** | **Pano** |
+| ![Fan eğrisi: CPU ve GPU için sürüklenebilir eğri](docs/ekran/monster-fan-egrisi.png) | ![Pano: sıcaklık, fan ve frekans grafiği](docs/ekran/monster-pano.png) |
+
 ## Özellikler
 
 - **Klavye:** renk, parlaklık, 11 efekt (nefes, ateş, sıcaklığa göre renk…), tepsi simgesi ve hızlı panel.
