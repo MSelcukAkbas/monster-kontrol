@@ -76,4 +76,6 @@ git push origin v1.0.0
 
 ## Lisans
 
-[MIT](LICENSE)
+[AGPL-3.0](LICENSE). Programı değiştirip dağıtırsanız ya da ağ üzerinden sunarsanız kaynak kodunu da aynı lisansla paylaşmanız gerekir. Kapalı kaynak `InsydeDCHU.dll` sürücü kitaplığı için [ek izin](LICENSE-EXCEPTION.md) var.
+
+v1.1.0 ve önceki sürümler MIT lisansıyla yayınlandı.
